@@ -1,0 +1,1469 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+// ============================================================
+// GLOBAL STATE & DATA
+// ============================================================
+const INITIAL_MESSAGES_GLOBAL = [
+  { id: 1, user: "ViperX", avatar: "🐍", text: "Qui est chaud pour une ranked ce soir ?", time: "21:03", own: false },
+  { id: 2, user: "NightBlade", avatar: "⚔️", text: "Je suis là ! On fait une squad complète", time: "21:05", own: false },
+  { id: 3, user: "Vous", avatar: "🔥", text: "Present ! Je joue Hayato", time: "21:06", own: true },
+  { id: 4, user: "ShadowKing", avatar: "👑", text: "GG la team ! On domine ce soir 🔥", time: "21:08", own: false },
+  { id: 5, user: "ViperX", avatar: "🐍", text: "Top 1 ou rien 💪", time: "21:09", own: false },
+];
+
+const INITIAL_MESSAGES_GUILD = [
+  { id: 1, user: "Chef_Faso", avatar: "🛡️", text: "Bienvenue à tous les nouveaux membres !", time: "20:00", own: false },
+  { id: 2, user: "Vous", avatar: "🔥", text: "Merci chef ! Prêt à dominer", time: "20:15", own: true },
+  { id: 3, user: "StormRider", avatar: "⚡", text: "Event guilde demain 19h ! Soyez là", time: "20:30", own: false },
+  { id: 4, user: "PhoenixFire", avatar: "🦅", text: "Je serai présent ! On va tout écraser", time: "20:45", own: false },
+];
+
+const INITIAL_MESSAGES_PRIVATE = {
+  "ViperX": [
+    { id: 1, user: "ViperX", avatar: "🐍", text: "Yo ! Tu veux faire duo ?", time: "20:00", own: false },
+    { id: 2, user: "Vous", avatar: "🔥", text: "Ouais ! Je suis disponible", time: "20:01", own: true },
+  ],
+  "ShadowKing": [
+    { id: 1, user: "ShadowKing", avatar: "👑", text: "T'as vu notre classement ? On est TOP 50 !", time: "19:30", own: false },
+    { id: 2, user: "Vous", avatar: "🔥", text: "Incroyable !! On continue comme ça 🔥", time: "19:31", own: true },
+  ],
+};
+
+const PLAYERS = [
+  { id: 1, name: "ViperX", avatar: "🐍", level: 72, rank: "Diamant", kd: "4.2", winrate: "68%", matches: 1240, status: "En ligne", recruited: false },
+  { id: 2, name: "StormRider", avatar: "⚡", level: 65, rank: "Platine", kd: "3.8", winrate: "61%", matches: 890, status: "En jeu", recruited: false },
+  { id: 3, name: "PhoenixFire", avatar: "🦅", level: 80, rank: "Héroïque", kd: "5.1", winrate: "74%", matches: 2100, status: "En ligne", recruited: false },
+  { id: 4, name: "NightBlade", avatar: "⚔️", level: 55, rank: "Or", kd: "2.9", winrate: "54%", matches: 650, status: "Hors ligne", recruited: false },
+  { id: 5, name: "GhostSniper", avatar: "👻", level: 88, rank: "Grand Maître", kd: "6.3", winrate: "81%", matches: 3200, status: "En ligne", recruited: false },
+  { id: 6, name: "CrimsonWolf", avatar: "🐺", level: 61, rank: "Platine", kd: "3.4", winrate: "58%", matches: 1100, status: "En jeu", recruited: false },
+];
+
+const NOTIFICATIONS_DATA = [
+  { id: 1, type: "invite", icon: "🛡️", title: "Invitation Guilde", text: "Chef_Faso t'a invité dans Faso Squad Elite", time: "Il y a 5 min", read: false },
+  { id: 2, type: "message", icon: "💬", title: "Nouveau message", text: "ViperX : Yo ! Tu veux faire duo ?", time: "Il y a 12 min", read: false },
+  { id: 3, type: "alert", icon: "🔥", title: "Événement Guilde", text: "Event classé demain à 19h00 - Soyez prêts !", time: "Il y a 1h", read: false },
+  { id: 4, type: "message", icon: "💬", title: "Chat Global", text: "ShadowKing t'a mentionné dans le chat", time: "Il y a 2h", read: true },
+  { id: 5, type: "invite", icon: "⚔️", title: "Défi reçu", text: "GhostSniper te défie en 1v1 !", time: "Il y a 3h", read: true },
+  { id: 6, type: "alert", icon: "👑", title: "Classement", text: "Faso Squad est maintenant TOP 45 régional !", time: "Il y a 5h", read: true },
+];
+
+// ============================================================
+// STYLES
+// ============================================================
+const styles = `
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600;700;800;900&family=Share+Tech+Mono&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #080810;
+  --bg2: #0d0d1a;
+  --bg3: #111120;
+  --card: #12121f;
+  --card2: #161628;
+  --red: #ff1a3c;
+  --red2: #ff4060;
+  --red3: #cc0025;
+  --red-glow: rgba(255,26,60,0.4);
+  --red-dim: rgba(255,26,60,0.15);
+  --text: #f0f0ff;
+  --text2: #9090b0;
+  --text3: #6060808;
+  --border: rgba(255,26,60,0.2);
+  --border2: rgba(255,255,255,0.06);
+  --success: #00ff88;
+  --gold: #ffd700;
+}
+
+html, body, #root {
+  width: 100%; height: 100%; background: var(--bg);
+  font-family: 'Exo 2', sans-serif; color: var(--text); overflow: hidden;
+}
+
+.app-shell {
+  width: 100%; max-width: 430px; height: 100vh; margin: 0 auto;
+  background: var(--bg); display: flex; flex-direction: column;
+  position: relative; overflow: hidden;
+}
+
+/* SPLASH */
+.splash {
+  position: absolute; inset: 0; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 1000; animation: splashOut 0.6s 2.8s forwards ease-in-out;
+}
+@keyframes splashOut { to { opacity: 0; pointer-events: none; } }
+
+.splash-bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,26,60,0.18) 0%, transparent 70%);
+}
+
+.splash-rings {
+  position: absolute; width: 300px; height: 300px;
+}
+.splash-rings::before, .splash-rings::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  border: 1px solid rgba(255,26,60,0.3);
+  animation: ringPulse 2s ease-out infinite;
+}
+.splash-rings::after { animation-delay: 0.8s; }
+@keyframes ringPulse { 0%{transform:scale(0.5);opacity:1} 100%{transform:scale(1.5);opacity:0} }
+
+.splash-logo {
+  position: relative; text-align: center;
+  animation: logoIn 0.8s 0.3s both cubic-bezier(0.175,0.885,0.32,1.275);
+}
+@keyframes logoIn { from{transform:scale(0.3) rotate(-10deg);opacity:0} to{transform:scale(1) rotate(0deg);opacity:1} }
+
+.splash-icon {
+  font-size: 80px; display: block; margin-bottom: 16px;
+  filter: drop-shadow(0 0 30px rgba(255,26,60,0.9));
+  animation: iconFloat 2s ease-in-out infinite;
+}
+@keyframes iconFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+.splash-title {
+  font-family: 'Rajdhani', sans-serif; font-size: 48px; font-weight: 700;
+  letter-spacing: 6px; text-transform: uppercase;
+  background: linear-gradient(135deg, #fff 0%, var(--red) 60%, var(--red2) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 20px var(--red));
+}
+.splash-sub {
+  font-size: 13px; letter-spacing: 4px; color: var(--red2); margin-top: 8px;
+  opacity: 0; animation: fadeIn 0.5s 1s both;
+}
+.splash-bar {
+  width: 200px; height: 3px; background: var(--card2); border-radius: 2px;
+  margin-top: 40px; overflow: hidden;
+  opacity: 0; animation: fadeIn 0.5s 1.2s both;
+}
+.splash-bar-fill {
+  height: 100%; background: linear-gradient(90deg, var(--red3), var(--red2));
+  border-radius: 2px; width: 0;
+  animation: barFill 1.4s 1.3s cubic-bezier(0.4,0,0.2,1) forwards;
+  box-shadow: 0 0 10px var(--red);
+}
+@keyframes barFill { to { width: 100%; } }
+@keyframes fadeIn { to { opacity: 1; } }
+
+/* AUTH */
+.auth-screen {
+  flex: 1; display: flex; flex-direction: column; overflow-y: auto;
+  background: var(--bg);
+  background-image: 
+    radial-gradient(ellipse at 20% 10%, rgba(255,26,60,0.12) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 90%, rgba(255,26,60,0.08) 0%, transparent 40%);
+  padding-bottom: 32px;
+}
+
+.auth-header { padding: 48px 24px 24px; text-align: center; }
+.auth-logo { font-size: 48px; filter: drop-shadow(0 0 20px var(--red)); }
+.auth-title { font-family: 'Rajdhani', sans-serif; font-size: 32px; font-weight: 700; letter-spacing: 4px; margin-top: 8px; color: var(--text); }
+.auth-sub { color: var(--red2); font-size: 12px; letter-spacing: 3px; margin-top: 4px; }
+
+.auth-body { padding: 0 24px; }
+
+.auth-tabs { display: flex; background: var(--card); border-radius: 12px; padding: 4px; margin-bottom: 24px; border: 1px solid var(--border); }
+.auth-tab { flex: 1; padding: 10px; text-align: center; border-radius: 10px; font-size: 13px; font-weight: 600; letter-spacing: 1px; cursor: pointer; transition: all 0.3s; color: var(--text2); }
+.auth-tab.active { background: var(--red); color: white; box-shadow: 0 4px 20px var(--red-glow); }
+
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 11px; letter-spacing: 2px; color: var(--text2); text-transform: uppercase; margin-bottom: 8px; display: block; }
+.form-input {
+  width: 100%; padding: 14px 16px; background: var(--card2); border: 1px solid var(--border);
+  border-radius: 12px; color: var(--text); font-size: 14px; font-family: 'Exo 2', sans-serif;
+  outline: none; transition: all 0.3s;
+}
+.form-input:focus { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-dim); }
+.form-input::placeholder { color: var(--text2); }
+
+.avatar-row { display: flex; gap: 12px; margin-bottom: 24px; }
+.avatar-opt {
+  width: 52px; height: 52px; background: var(--card2); border: 2px solid var(--border);
+  border-radius: 12px; font-size: 24px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.3s; flex-shrink: 0;
+}
+.avatar-opt.selected { border-color: var(--red); background: var(--red-dim); box-shadow: 0 0 12px var(--red-glow); }
+
+.btn-primary {
+  width: 100%; padding: 16px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border: none; border-radius: 14px; color: white; font-size: 16px; font-weight: 700;
+  letter-spacing: 2px; cursor: pointer; transition: all 0.3s; text-transform: uppercase;
+  font-family: 'Rajdhani', sans-serif; box-shadow: 0 4px 24px var(--red-glow);
+}
+.btn-primary:active { transform: scale(0.97); }
+.btn-primary:hover { box-shadow: 0 6px 32px rgba(255,26,60,0.6); }
+
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+.divider-line { flex: 1; height: 1px; background: var(--border2); }
+.divider-text { font-size: 11px; color: var(--text2); letter-spacing: 1px; }
+
+.social-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.social-btn {
+  padding: 12px; background: var(--card2); border: 1px solid var(--border2); border-radius: 12px;
+  color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.3s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.social-btn:hover { border-color: var(--border); background: var(--card); }
+.social-btn:active { transform: scale(0.97); }
+
+/* MAIN APP */
+.main-app { flex: 1; display: flex; flex-direction: column; height: 100vh; }
+
+/* TOPBAR */
+.topbar {
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0; position: relative;
+}
+.topbar::after { content: ''; position: absolute; bottom: -1px; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--red), transparent); }
+.topbar-title { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 3px; color: var(--text); }
+.topbar-logo { font-size: 22px; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.topbar-icon { font-size: 20px; cursor: pointer; position: relative; }
+.notif-badge {
+  position: absolute; top: -4px; right: -4px; width: 16px; height: 16px;
+  background: var(--red); border-radius: 50%; font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; color: white;
+}
+
+/* SCREEN CONTAINER */
+.screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 0 0 0; }
+.screen::-webkit-scrollbar { width: 2px; }
+.screen::-webkit-scrollbar-track { background: transparent; }
+.screen::-webkit-scrollbar-thumb { background: var(--red3); border-radius: 2px; }
+
+/* BOTTOM NAV */
+.bottom-nav {
+  background: var(--bg2); border-top: 1px solid var(--border);
+  display: flex; padding: 8px 0; padding-bottom: max(8px, env(safe-area-inset-bottom));
+  flex-shrink: 0; position: relative;
+}
+.bottom-nav::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--red), transparent); }
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 0; cursor: pointer; transition: all 0.3s; position: relative;
+}
+.nav-item .nav-icon { font-size: 22px; transition: all 0.3s; }
+.nav-item .nav-label { font-size: 10px; letter-spacing: 1px; color: var(--text2); transition: all 0.3s; font-weight: 600; }
+.nav-item.active .nav-icon { filter: drop-shadow(0 0 8px var(--red)); transform: translateY(-2px); }
+.nav-item.active .nav-label { color: var(--red); }
+.nav-item.active::before {
+  content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 30px; height: 2px; background: var(--red); border-radius: 0 0 4px 4px;
+  box-shadow: 0 0 8px var(--red);
+}
+.nav-badge {
+  position: absolute; top: 4px; right: 50%; transform: translateX(14px);
+  background: var(--red); border-radius: 10px; padding: 1px 5px;
+  font-size: 9px; font-weight: 700; color: white; min-width: 16px; text-align: center;
+}
+
+/* HOME SCREEN */
+.home-hero {
+  background: linear-gradient(180deg, rgba(255,26,60,0.12) 0%, transparent 100%);
+  padding: 20px; border-bottom: 1px solid var(--border2);
+}
+.guild-banner {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 20px; position: relative; overflow: hidden;
+}
+.guild-banner::before {
+  content: ''; position: absolute; top: -50%; right: -30%;
+  width: 200px; height: 200px; background: radial-gradient(circle, rgba(255,26,60,0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+.guild-top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.guild-emblem {
+  width: 64px; height: 64px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border-radius: 16px; display: flex; align-items: center; justify-content: center;
+  font-size: 32px; box-shadow: 0 4px 20px var(--red-glow); flex-shrink: 0;
+}
+.guild-name { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 2px; }
+.guild-tag { font-size: 11px; color: var(--red2); letter-spacing: 2px; margin-top: 2px; }
+.guild-rank-badge {
+  margin-left: auto; background: linear-gradient(135deg, #b8860b, var(--gold));
+  color: #000; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+}
+.guild-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stat-box { background: var(--bg2); border-radius: 10px; padding: 10px; text-align: center; }
+.stat-value { font-family: 'Rajdhani', sans-serif; font-size: 22px; font-weight: 700; color: var(--red); }
+.stat-label { font-size: 10px; color: var(--text2); letter-spacing: 1px; margin-top: 2px; }
+
+.section-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px; }
+.section-title { font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 2px; display: flex; align-items: center; gap: 8px; }
+.section-title::before { content: ''; width: 3px; height: 16px; background: var(--red); border-radius: 2px; box-shadow: 0 0 8px var(--red); }
+.section-link { font-size: 11px; color: var(--red2); letter-spacing: 1px; cursor: pointer; }
+
+.activity-list { padding: 0 20px; display: flex; flex-direction: column; gap: 10px; }
+.activity-item {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 12px;
+  padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+  transition: all 0.3s; cursor: pointer;
+}
+.activity-item:hover { border-color: var(--border); }
+.activity-icon { width: 40px; height: 40px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.activity-info { flex: 1; min-width: 0; }
+.activity-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.activity-desc { font-size: 11px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-time { font-size: 10px; color: var(--text2); flex-shrink: 0; }
+
+.join-squad-btn {
+  margin: 20px; padding: 18px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border: none; border-radius: 16px; color: white; font-size: 16px; font-weight: 700;
+  letter-spacing: 3px; cursor: pointer; font-family: 'Rajdhani', sans-serif;
+  text-transform: uppercase; box-shadow: 0 4px 24px var(--red-glow);
+  transition: all 0.3s; width: calc(100% - 40px);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.join-squad-btn:active { transform: scale(0.97); }
+
+/* CHAT SCREEN */
+.chat-tabs { display: flex; padding: 12px 16px; gap: 8px; background: var(--bg2); flex-shrink: 0; border-bottom: 1px solid var(--border2); overflow-x: auto; }
+.chat-tab {
+  padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: 600; letter-spacing: 1px;
+  cursor: pointer; transition: all 0.3s; white-space: nowrap; color: var(--text2);
+  background: var(--card); border: 1px solid var(--border2);
+}
+.chat-tab.active { background: var(--red); color: white; border-color: var(--red); box-shadow: 0 4px 12px var(--red-glow); }
+
+.pm-list { display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+.pm-item {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 14px;
+  padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer;
+  transition: all 0.3s;
+}
+.pm-item:hover, .pm-item:active { border-color: var(--border); background: var(--card2); }
+.pm-avatar { width: 46px; height: 46px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+.pm-info { flex: 1; min-width: 0; }
+.pm-name { font-size: 14px; font-weight: 600; }
+.pm-last { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.pm-time { font-size: 10px; color: var(--text2); }
+.pm-unread { background: var(--red); color: white; border-radius: 10px; padding: 2px 7px; font-size: 10px; font-weight: 700; }
+
+/* CHAT MESSAGES */
+.chat-screen { display: flex; flex-direction: column; height: 100%; }
+.chat-topbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.chat-back { font-size: 20px; cursor: pointer; padding: 4px; }
+.chat-info { flex: 1; }
+.chat-room-name { font-family: 'Rajdhani', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 2px; }
+.chat-room-sub { font-size: 11px; color: var(--text2); }
+.chat-status-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; box-shadow: 0 0 6px var(--success); display: inline-block; margin-right: 6px; }
+.messages-area { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.messages-area::-webkit-scrollbar { width: 2px; }
+.messages-area::-webkit-scrollbar-thumb { background: var(--red3); }
+
+.msg-row { display: flex; gap: 8px; align-items: flex-end; }
+.msg-row.own { flex-direction: row-reverse; }
+.msg-avatar { width: 32px; height: 32px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.msg-bubble {
+  max-width: 72%; padding: 10px 14px; border-radius: 16px; font-size: 13px; line-height: 1.5;
+  background: var(--card2); border: 1px solid var(--border2); color: var(--text);
+}
+.msg-row.own .msg-bubble { background: linear-gradient(135deg, var(--red3), var(--red)); border-color: var(--red); color: white; }
+.msg-meta { margin-bottom: 4px; }
+.msg-name { font-size: 10px; font-weight: 700; color: var(--red2); letter-spacing: 1px; }
+.msg-time { font-size: 10px; color: var(--text2); margin-top: 4px; text-align: right; }
+.msg-row.own .msg-time { color: rgba(255,255,255,0.7); }
+
+.chat-input-bar { background: var(--bg2); border-top: 1px solid var(--border); padding: 12px 16px; display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+.chat-input {
+  flex: 1; background: var(--card2); border: 1px solid var(--border); border-radius: 24px;
+  padding: 12px 18px; color: var(--text); font-size: 14px; font-family: 'Exo 2', sans-serif;
+  outline: none; transition: all 0.3s;
+}
+.chat-input:focus { border-color: var(--red); }
+.chat-input::placeholder { color: var(--text2); }
+.send-btn {
+  width: 44px; height: 44px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border: none; border-radius: 12px; font-size: 18px; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0;
+  box-shadow: 0 4px 12px var(--red-glow);
+}
+.send-btn:active { transform: scale(0.93); }
+
+/* RECRUIT */
+.search-bar { margin: 16px; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+.search-bar input { flex: 1; background: none; border: none; color: var(--text); font-size: 14px; outline: none; font-family: 'Exo 2', sans-serif; }
+.search-bar input::placeholder { color: var(--text2); }
+
+.players-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.player-card {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 16px;
+  padding: 16px; cursor: pointer; transition: all 0.3s;
+}
+.player-card:hover { border-color: var(--border); }
+.player-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.player-avatar { width: 52px; height: 52px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
+.player-info { flex: 1; }
+.player-name { font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+.player-rank { font-size: 11px; color: var(--red2); letter-spacing: 1px; margin-top: 2px; }
+.player-status { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.status-online { background: var(--success); box-shadow: 0 0 6px var(--success); }
+.status-ingame { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.status-offline { background: var(--text2); }
+.player-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.player-stat { background: var(--bg2); border-radius: 8px; padding: 8px; text-align: center; }
+.player-stat-val { font-family: 'Share Tech Mono', monospace; font-size: 16px; color: var(--red); font-weight: 700; }
+.player-stat-key { font-size: 9px; color: var(--text2); letter-spacing: 1px; margin-top: 2px; }
+.recruit-btn {
+  width: 100%; padding: 12px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border: none; border-radius: 10px; color: white; font-size: 13px; font-weight: 700;
+  letter-spacing: 2px; cursor: pointer; font-family: 'Rajdhani', sans-serif;
+  text-transform: uppercase; transition: all 0.3s;
+}
+.recruit-btn:active { transform: scale(0.97); }
+.recruit-btn.done { background: var(--card2); border: 1px solid var(--success); color: var(--success); }
+
+/* PLAYER PROFILE MODAL */
+.modal-overlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.85); z-index: 500;
+  display: flex; align-items: flex-end; animation: overlayIn 0.25s ease;
+}
+@keyframes overlayIn { from{opacity:0} to{opacity:1} }
+.modal-sheet {
+  background: var(--bg2); border-radius: 24px 24px 0 0; width: 100%;
+  border-top: 1px solid var(--border); padding: 8px 24px 32px;
+  animation: sheetUp 0.3s cubic-bezier(0.175,0.885,0.32,1.275);
+  max-height: 88vh; overflow-y: auto;
+}
+@keyframes sheetUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
+.modal-handle { width: 40px; height: 4px; background: var(--border2); border-radius: 2px; margin: 12px auto 20px; }
+.modal-close { position: absolute; top: 20px; right: 20px; font-size: 22px; cursor: pointer; color: var(--text2); }
+
+.profile-modal-top { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.profile-modal-avatar { width: 72px; height: 72px; background: linear-gradient(135deg, var(--red3), var(--red)); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 36px; box-shadow: 0 4px 20px var(--red-glow); }
+.profile-modal-name { font-family: 'Rajdhani', sans-serif; font-size: 24px; font-weight: 700; letter-spacing: 2px; }
+.profile-modal-rank { color: var(--red2); font-size: 12px; letter-spacing: 2px; margin-top: 4px; }
+.profile-modal-level { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+.stat-card { background: var(--card); border: 1px solid var(--border2); border-radius: 12px; padding: 14px; }
+.stat-card-val { font-family: 'Share Tech Mono', monospace; font-size: 24px; color: var(--red); }
+.stat-card-key { font-size: 10px; color: var(--text2); letter-spacing: 1px; margin-top: 4px; }
+
+.modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+.btn-outline { flex: 1; padding: 14px; background: transparent; border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.3s; font-family: 'Rajdhani', sans-serif; letter-spacing: 1px; }
+.btn-outline:hover { border-color: var(--red); color: var(--red); }
+.btn-outline:active { transform: scale(0.97); }
+.btn-red { flex: 1; padding: 14px; background: linear-gradient(135deg, var(--red3), var(--red)); border: none; border-radius: 12px; color: white; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.3s; font-family: 'Rajdhani', sans-serif; letter-spacing: 1px; }
+.btn-red:active { transform: scale(0.97); }
+
+/* NOTIFICATIONS */
+.notif-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.notif-item {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 14px;
+  padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start;
+  cursor: pointer; transition: all 0.3s; position: relative;
+}
+.notif-item.unread { border-color: var(--border); background: var(--card2); }
+.notif-item.unread::before { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 3px; height: 70%; background: var(--red); border-radius: 0 2px 2px 0; box-shadow: 0 0 6px var(--red); }
+.notif-icon { width: 44px; height: 44px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.notif-body { flex: 1; min-width: 0; }
+.notif-title { font-size: 13px; font-weight: 700; }
+.notif-text { font-size: 12px; color: var(--text2); margin-top: 3px; line-height: 1.4; }
+.notif-time { font-size: 10px; color: var(--text2); margin-top: 6px; }
+.notif-unread-dot { width: 8px; height: 8px; background: var(--red); border-radius: 50%; flex-shrink: 0; margin-top: 4px; box-shadow: 0 0 6px var(--red); }
+
+.notif-filters { display: flex; gap: 8px; padding: 12px 16px 0; overflow-x: auto; }
+.notif-filter { padding: 7px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: 1px; cursor: pointer; white-space: nowrap; transition: all 0.3s; background: var(--card); border: 1px solid var(--border2); color: var(--text2); }
+.notif-filter.active { background: var(--red); color: white; border-color: var(--red); }
+
+/* PROFILE SCREEN */
+.profile-hero {
+  background: linear-gradient(180deg, rgba(255,26,60,0.15) 0%, transparent 100%);
+  padding: 24px 20px; display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.profile-avatar-big {
+  width: 96px; height: 96px; background: linear-gradient(135deg, var(--red3), var(--red));
+  border-radius: 24px; display: flex; align-items: center; justify-content: center;
+  font-size: 48px; box-shadow: 0 8px 32px var(--red-glow); margin-bottom: 16px;
+  position: relative;
+}
+.profile-level-badge {
+  position: absolute; bottom: -8px; right: -8px; background: linear-gradient(135deg, #b8860b, var(--gold));
+  color: #000; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px;
+}
+.profile-name-big { font-family: 'Rajdhani', sans-serif; font-size: 28px; font-weight: 700; letter-spacing: 3px; }
+.profile-tag { color: var(--red2); font-size: 12px; letter-spacing: 2px; margin-top: 4px; }
+.profile-actions { display: flex; gap: 10px; margin-top: 16px; width: 100%; }
+.profile-action-btn { flex: 1; padding: 12px; border-radius: 12px; font-size: 12px; font-weight: 700; letter-spacing: 1px; cursor: pointer; text-align: center; transition: all 0.3s; font-family: 'Rajdhani', sans-serif; }
+.profile-action-btn.primary { background: linear-gradient(135deg, var(--red3), var(--red)); border: none; color: white; box-shadow: 0 4px 16px var(--red-glow); }
+.profile-action-btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--text2); }
+.profile-action-btn:active { transform: scale(0.97); }
+
+.profile-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0 20px 20px; }
+.profile-stat { background: var(--card); border: 1px solid var(--border2); border-radius: 12px; padding: 12px 8px; text-align: center; }
+.profile-stat-val { font-family: 'Share Tech Mono', monospace; font-size: 18px; color: var(--red); font-weight: 700; }
+.profile-stat-key { font-size: 9px; color: var(--text2); letter-spacing: 1px; margin-top: 3px; }
+
+.profile-menu { padding: 0 20px; display: flex; flex-direction: column; gap: 8px; }
+.profile-menu-item {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 14px;
+  padding: 16px; display: flex; align-items: center; gap: 14px; cursor: pointer;
+  transition: all 0.3s;
+}
+.profile-menu-item:hover { border-color: var(--border); }
+.profile-menu-item:active { transform: scale(0.98); }
+.menu-icon { font-size: 20px; }
+.menu-text { flex: 1; }
+.menu-title { font-size: 14px; font-weight: 600; }
+.menu-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.menu-arrow { color: var(--text2); font-size: 16px; }
+
+/* SETTINGS */
+.settings-group { padding: 16px 16px 0; }
+.settings-group-title { font-size: 10px; letter-spacing: 2px; color: var(--text2); text-transform: uppercase; margin-bottom: 8px; padding-left: 4px; }
+.settings-item {
+  background: var(--card); border: 1px solid var(--border2); border-radius: 12px;
+  padding: 16px; display: flex; align-items: center; gap: 14px; cursor: pointer;
+  transition: all 0.3s; margin-bottom: 6px;
+}
+.settings-item:hover { border-color: var(--border); }
+.settings-item:active { transform: scale(0.98); }
+.settings-icon { font-size: 20px; width: 36px; height: 36px; background: var(--red-dim); border: 1px solid var(--border); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.settings-text { flex: 1; }
+.settings-title { font-size: 14px; font-weight: 600; }
+.settings-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.settings-value { font-size: 12px; color: var(--red2); }
+
+/* TOGGLE */
+.toggle { position: relative; width: 48px; height: 26px; flex-shrink: 0; }
+.toggle input { display: none; }
+.toggle-track {
+  position: absolute; inset: 0; background: var(--card2); border: 1px solid var(--border);
+  border-radius: 13px; cursor: pointer; transition: all 0.3s;
+}
+.toggle input:checked + .toggle-track { background: var(--red); border-color: var(--red); box-shadow: 0 0 10px var(--red-glow); }
+.toggle-thumb {
+  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  background: white; border-radius: 50%; transition: all 0.3s; pointer-events: none;
+}
+.toggle input:checked ~ .toggle-thumb { left: 25px; }
+
+/* EDIT PROFILE */
+.edit-form { padding: 20px; }
+.edit-avatar-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 24px; }
+.edit-avatar { width: 80px; height: 80px; background: linear-gradient(135deg, var(--red3), var(--red)); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 40px; box-shadow: 0 4px 20px var(--red-glow); margin-bottom: 12px; }
+.edit-avatar-label { font-size: 12px; color: var(--red2); letter-spacing: 1px; cursor: pointer; }
+
+/* HISTORY */
+.history-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.history-item { background: var(--card); border: 1px solid var(--border2); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+.history-result { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; flex-shrink: 0; }
+.history-win { background: rgba(0,255,136,0.15); border: 1px solid var(--success); color: var(--success); }
+.history-loss { background: var(--red-dim); border: 1px solid var(--border); color: var(--red); }
+.history-info { flex: 1; }
+.history-mode { font-size: 13px; font-weight: 600; }
+.history-details { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.history-kills { font-family: 'Share Tech Mono', monospace; font-size: 18px; color: var(--red); }
+
+/* ACCOUNT SETTINGS */
+.account-screen { padding: 20px; }
+.danger-btn { width: 100%; padding: 16px; background: transparent; border: 1px solid var(--red); border-radius: 14px; color: var(--red); font-size: 15px; font-weight: 700; letter-spacing: 2px; cursor: pointer; font-family: 'Rajdhani', sans-serif; text-transform: uppercase; transition: all 0.3s; margin-top: 8px; }
+.danger-btn:hover { background: var(--red-dim); }
+.danger-btn:active { transform: scale(0.97); }
+
+/* TOAST */
+.toast {
+  position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px 20px; font-size: 13px; font-weight: 600; z-index: 999;
+  animation: toastIn 0.3s cubic-bezier(0.175,0.885,0.32,1.275);
+  white-space: nowrap; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  display: flex; align-items: center; gap: 8px;
+}
+@keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(20px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+.toast-out { animation: toastOut 0.3s ease forwards; }
+@keyframes toastOut { to{opacity:0;transform:translateX(-50%) translateY(20px)} }
+
+/* JOIN MODAL */
+.join-form { padding: 24px; }
+.join-field { margin-bottom: 16px; }
+.join-field label { font-size: 11px; letter-spacing: 2px; color: var(--text2); text-transform: uppercase; display: block; margin-bottom: 8px; }
+.join-field input, .join-field select { width: 100%; padding: 14px 16px; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 14px; font-family: 'Exo 2', sans-serif; outline: none; }
+.join-field select option { background: var(--card2); }
+
+/* TRANSITIONS */
+.slide-in { animation: slideIn 0.3s cubic-bezier(0.4,0,0.2,1); }
+@keyframes slideIn { from{opacity:0;transform:translateX(30px)} to{opacity:1;transform:translateX(0)} }
+.fade-in { animation: fadeInAnim 0.25s ease; }
+@keyframes fadeInAnim { from{opacity:0} to{opacity:1} }
+
+/* SCROLL */
+.screen::-webkit-scrollbar { display: none; }
+
+/* SELECT */
+select { -webkit-appearance: none; appearance: none; }
+
+/* EMPTY STATE */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 24px; gap: 16px; text-align: center; }
+.empty-icon { font-size: 48px; filter: drop-shadow(0 0 12px var(--red)); }
+.empty-title { font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
+.empty-sub { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+.pb-safe { padding-bottom: 16px; }
+`;
+
+// ============================================================
+// COMPONENTS
+// ============================================================
+
+function Toggle({ checked, onChange }) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <div className="toggle-track" onClick={() => onChange(!checked)} />
+      <div className="toggle-thumb" style={{ left: checked ? 25 : 3 }} />
+    </label>
+  );
+}
+
+function Toast({ msg, visible, onDone }) {
+  const [out, setOut] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    const t1 = setTimeout(() => setOut(true), 1800);
+    const t2 = setTimeout(() => { setOut(false); onDone(); }, 2100);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [visible, msg]);
+  if (!visible) return null;
+  return <div className={`toast${out ? " toast-out" : ""}`}><span>✅</span>{msg}</div>;
+}
+
+// ============================================================
+// SCREENS
+// ============================================================
+
+function HomeScreen({ onNavigate, onTab }) {
+  const activities = [
+    { icon: "🏆", title: "Tournoi Hebdomadaire", desc: "Top 3 confirmé - Récompense 5000 diamants", time: "2h" },
+    { icon: "⚔️", title: "ViperX a rejoint la guilde", desc: "Nouveau membre - Rang Diamant", time: "4h" },
+    { icon: "🔥", title: "Série de victoires", desc: "7 wins consécutifs en squad - Record battu !", time: "6h" },
+    { icon: "👑", title: "Classement mis à jour", desc: "Faso Squad → TOP 45 régional", time: "1j" },
+  ];
+  return (
+    <div className="screen fade-in">
+      <div className="home-hero">
+        <div className="guild-banner">
+          <div className="guild-top">
+            <div className="guild-emblem">🛡️</div>
+            <div>
+              <div className="guild-name">FASO SQUAD</div>
+              <div className="guild-tag">⚡ ÉLITE GAMING GUILD</div>
+            </div>
+            <div className="guild-rank-badge">🥇 TOP 45</div>
+          </div>
+          <div className="guild-stats">
+            <div className="stat-box"><div className="stat-value">48</div><div className="stat-label">MEMBRES</div></div>
+            <div className="stat-box"><div className="stat-value">74%</div><div className="stat-label">WIN RATE</div></div>
+            <div className="stat-box"><div className="stat-value">2,840</div><div className="stat-label">POINTS</div></div>
+          </div>
+        </div>
+      </div>
+      <div className="section-header">
+        <div className="section-title">ACTIVITÉ RÉCENTE</div>
+        <div className="section-link" onClick={() => {}}>Tout voir</div>
+      </div>
+      <div className="activity-list">
+        {activities.map((a, i) => (
+          <div className="activity-item" key={i} onClick={() => onTab("notifications")}>
+            <div className="activity-icon">{a.icon}</div>
+            <div className="activity-info">
+              <div className="activity-title">{a.title}</div>
+              <div className="activity-desc">{a.desc}</div>
+            </div>
+            <div className="activity-time">{a.time}</div>
+          </div>
+        ))}
+      </div>
+      <button className="join-squad-btn" onClick={() => onNavigate("join")}>
+        <span>⚡</span> REJOINDRE UN SQUAD
+      </button>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function ChatScreen({ onNavigate }) {
+  const [activeChat, setActiveChat] = useState("global");
+  const [openPrivate, setOpenPrivate] = useState(null);
+  const [messages, setMessages] = useState({ global: [...INITIAL_MESSAGES_GLOBAL], guild: [...INITIAL_MESSAGES_GUILD] });
+  const [privateMessages, setPrivateMessages] = useState({ ...INITIAL_MESSAGES_PRIVATE });
+  const [input, setInput] = useState("");
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, openPrivate, activeChat]);
+
+  const sendMessage = () => {
+    if (!input.trim()) return;
+    const newMsg = { id: Date.now(), user: "Vous", avatar: "🔥", text: input.trim(), time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), own: true };
+    if (openPrivate) {
+      setPrivateMessages(prev => ({ ...prev, [openPrivate]: [...(prev[openPrivate] || []), newMsg] }));
+    } else {
+      setMessages(prev => ({ ...prev, [activeChat]: [...prev[activeChat], newMsg] }));
+    }
+    setInput("");
+  };
+
+  const privateUsers = [
+    { name: "ViperX", avatar: "🐍", last: "Yo ! Tu veux faire duo ?", time: "21:05", unread: 1 },
+    { name: "ShadowKing", avatar: "👑", last: "TOP 50 classement !", time: "19:31", unread: 0 },
+    { name: "StormRider", avatar: "⚡", last: "Event demain !", time: "18:20", unread: 2 },
+  ];
+
+  if (openPrivate) {
+    const msgs = privateMessages[openPrivate] || [];
+    return (
+      <div className="chat-screen fade-in">
+        <div className="chat-topbar">
+          <div className="chat-back" onClick={() => { setOpenPrivate(null); setActiveChat("pm"); }}>←</div>
+          <div className="chat-info">
+            <div className="chat-room-name">{openPrivate}</div>
+            <div className="chat-room-sub"><span className="chat-status-dot" />En ligne</div>
+          </div>
+          <span style={{ fontSize: 20, cursor: "pointer" }}>⋮</span>
+        </div>
+        <div className="messages-area">
+          {msgs.map(m => (
+            <div className={`msg-row${m.own ? " own" : ""}`} key={m.id}>
+              {!m.own && <div className="msg-avatar">{m.avatar}</div>}
+              <div className="msg-bubble">
+                {!m.own && <div className="msg-meta"><span className="msg-name">{m.user}</span></div>}
+                {m.text}
+                <div className="msg-time">{m.time}</div>
+              </div>
+            </div>
+          ))}
+          <div ref={bottomRef} />
+        </div>
+        <div className="chat-input-bar">
+          <input className="chat-input" placeholder="Message..." value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && sendMessage()} />
+          <button className="send-btn" onClick={sendMessage}>➤</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeChat === "pm") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }} className="fade-in">
+        <div className="chat-tabs">
+          {[["global","🌍 Global"],["guild","🛡️ Guilde"],["pm","💬 Privés"]].map(([k, l]) => (
+            <div key={k} className={`chat-tab${activeChat === k ? " active" : ""}`} onClick={() => setActiveChat(k)}>{l}</div>
+          ))}
+        </div>
+        <div className="screen">
+          <div className="pm-list">
+            {privateUsers.map(u => (
+              <div className="pm-item" key={u.name} onClick={() => setOpenPrivate(u.name)}>
+                <div className="pm-avatar">{u.avatar}</div>
+                <div className="pm-info">
+                  <div className="pm-name">{u.name}</div>
+                  <div className="pm-last">{u.last}</div>
+                </div>
+                <div className="pm-meta">
+                  <div className="pm-time">{u.time}</div>
+                  {u.unread > 0 && <div className="pm-unread">{u.unread}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const currentMsgs = messages[activeChat] || [];
+  return (
+    <div className="chat-screen fade-in">
+      <div className="chat-tabs">
+        {[["global","🌍 Global"],["guild","🛡️ Guilde"],["pm","💬 Privés"]].map(([k, l]) => (
+          <div key={k} className={`chat-tab${activeChat === k ? " active" : ""}`} onClick={() => setActiveChat(k)}>{l}</div>
+        ))}
+      </div>
+      <div className="messages-area">
+        {currentMsgs.map(m => (
+          <div className={`msg-row${m.own ? " own" : ""}`} key={m.id}>
+            {!m.own && <div className="msg-avatar">{m.avatar}</div>}
+            <div className="msg-bubble">
+              {!m.own && <div className="msg-meta"><span className="msg-name">{m.user}</span></div>}
+              {m.text}
+              <div className="msg-time">{m.time}</div>
+            </div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+      <div className="chat-input-bar">
+        <input className="chat-input" placeholder="Message..." value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && sendMessage()} />
+        <button className="send-btn" onClick={sendMessage}>➤</button>
+      </div>
+    </div>
+  );
+}
+
+function RecruitScreen({ onNavigate }) {
+  const [players, setPlayers] = useState(PLAYERS);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [toast, setToast] = useState({ msg: "", visible: false });
+
+  const filtered = players.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+
+  const recruit = (id) => {
+    const p = players.find(p => p.id === id);
+    setPlayers(prev => prev.map(pl => pl.id === id ? { ...pl, recruited: true } : pl));
+    setSelected(null);
+    setToast({ msg: `${p.name} recruté avec succès !`, visible: true });
+  };
+
+  const statusClass = (s) => s === "En ligne" ? "status-online" : s === "En jeu" ? "status-ingame" : "status-offline";
+
+  return (
+    <div className="screen fade-in" style={{ position: "relative" }}>
+      <div className="search-bar">
+        <span style={{ color: "var(--text2)" }}>🔍</span>
+        <input placeholder="Rechercher un joueur..." value={search} onChange={e => setSearch(e.target.value)} />
+      </div>
+      <div className="players-list">
+        {filtered.map(p => (
+          <div className="player-card" key={p.id} onClick={() => setSelected(p)}>
+            <div className="player-top">
+              <div className="player-avatar">{p.avatar}</div>
+              <div className="player-info">
+                <div className="player-name">{p.name}</div>
+                <div className="player-rank">⭐ {p.rank}</div>
+              </div>
+              <div className="player-status">
+                <div className={`status-dot ${statusClass(p.status)}`} />
+                <span style={{ color: "var(--text2)", fontSize: 11 }}>{p.status}</span>
+              </div>
+            </div>
+            <div className="player-stats">
+              <div className="player-stat"><div className="player-stat-val">{p.kd}</div><div className="player-stat-key">K/D</div></div>
+              <div className="player-stat"><div className="player-stat-val">{p.winrate}</div><div className="player-stat-key">WIN%</div></div>
+              <div className="player-stat"><div className="player-stat-val">{p.matches}</div><div className="player-stat-key">PARTIES</div></div>
+            </div>
+            <button className={`recruit-btn${p.recruited ? " done" : ""}`} onClick={e => { e.stopPropagation(); if (!p.recruited) recruit(p.id); }}>
+              {p.recruited ? "✅ RECRUTÉ" : "⚡ RECRUTER"}
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+
+      {selected && (
+        <div className="modal-overlay" onClick={() => setSelected(null)}>
+          <div className="modal-sheet" onClick={e => e.stopPropagation()}>
+            <div className="modal-handle" />
+            <div className="profile-modal-top">
+              <div className="profile-modal-avatar">{selected.avatar}</div>
+              <div>
+                <div className="profile-modal-name">{selected.name}</div>
+                <div className="profile-modal-rank">⭐ {selected.rank}</div>
+                <div className="profile-modal-level">Niveau {selected.level}</div>
+              </div>
+            </div>
+            <div className="stats-grid">
+              <div className="stat-card"><div className="stat-card-val">{selected.kd}</div><div className="stat-card-key">K/D RATIO</div></div>
+              <div className="stat-card"><div className="stat-card-val">{selected.winrate}</div><div className="stat-card-key">WIN RATE</div></div>
+              <div className="stat-card"><div className="stat-card-val">{selected.matches}</div><div className="stat-card-key">PARTIES</div></div>
+              <div className="stat-card"><div className="stat-card-val">72</div><div className="stat-card-key">HEADSHOTS%</div></div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn-outline" onClick={() => setSelected(null)}>FERMER</button>
+              <button className="btn-red" onClick={() => recruit(selected.id)}>
+                {selected.recruited ? "✅ DÉJÀ RECRUTÉ" : "⚡ RECRUTER"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+function NotificationsScreen() {
+  const [notifs, setNotifs] = useState(NOTIFICATIONS_DATA);
+  const [filter, setFilter] = useState("all");
+
+  const markRead = (id) => setNotifs(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+  const markAll = () => setNotifs(prev => prev.map(n => ({ ...n, read: true })));
+
+  const filtered = filter === "all" ? notifs : notifs.filter(n => n.type === filter);
+
+  return (
+    <div className="screen fade-in">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px 0" }}>
+        <div style={{ fontSize: 12, color: "var(--text2)" }}>{notifs.filter(n => !n.read).length} non lues</div>
+        <div style={{ fontSize: 12, color: "var(--red2)", cursor: "pointer" }} onClick={markAll}>Tout marquer lu</div>
+      </div>
+      <div className="notif-filters">
+        {[["all","Tout"],["message","Messages"],["invite","Invitations"],["alert","Alertes"]].map(([k, l]) => (
+          <div key={k} className={`notif-filter${filter === k ? " active" : ""}`} onClick={() => setFilter(k)}>{l}</div>
+        ))}
+      </div>
+      <div className="notif-list">
+        {filtered.map(n => (
+          <div className={`notif-item${!n.read ? " unread" : ""}`} key={n.id} onClick={() => markRead(n.id)}>
+            <div className="notif-icon">{n.icon}</div>
+            <div className="notif-body">
+              <div className="notif-title">{n.title}</div>
+              <div className="notif-text">{n.text}</div>
+              <div className="notif-time">{n.time}</div>
+            </div>
+            {!n.read && <div className="notif-unread-dot" />}
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function ProfileScreen({ onNavigate, user }) {
+  return (
+    <div className="screen fade-in">
+      <div className="profile-hero">
+        <div className="profile-avatar-big">
+          {user.avatar}
+          <div className="profile-level-badge">LVL {user.level}</div>
+        </div>
+        <div className="profile-name-big">{user.pseudo}</div>
+        <div className="profile-tag">⚡ FASO SQUAD • ID: #FS2847</div>
+        <div className="profile-actions">
+          <button className="profile-action-btn primary" onClick={() => onNavigate("editProfile")}>✏️ MODIFIER</button>
+          <button className="profile-action-btn secondary" onClick={() => onNavigate("history")}>📊 HISTORIQUE</button>
+          <button className="profile-action-btn secondary" onClick={() => onNavigate("settings")}>⚙️</button>
+        </div>
+      </div>
+      <div className="profile-stats-row">
+        <div className="profile-stat"><div className="profile-stat-val">4.2</div><div className="profile-stat-key">K/D</div></div>
+        <div className="profile-stat"><div className="profile-stat-val">68%</div><div className="profile-stat-key">WINS</div></div>
+        <div className="profile-stat"><div className="profile-stat-val">1.2K</div><div className="profile-stat-key">PARTIES</div></div>
+        <div className="profile-stat"><div className="profile-stat-val">Dia.</div><div className="profile-stat-key">RANG</div></div>
+      </div>
+      <div className="profile-menu">
+        {[
+          { icon: "🏆", title: "Mes Succès", sub: "23 succès débloqués", nav: "achievements" },
+          { icon: "👥", title: "Ma Guilde", sub: "Faso Squad • Membre actif", nav: "guild" },
+          { icon: "📊", title: "Statistiques", sub: "Voir analyse complète", nav: "history" },
+          { icon: "⚙️", title: "Paramètres", sub: "Compte, notifications, thème", nav: "settings" },
+        ].map(item => (
+          <div className="profile-menu-item" key={item.nav} onClick={() => onNavigate(item.nav)}>
+            <div className="menu-icon">{item.icon}</div>
+            <div className="menu-text">
+              <div className="menu-title">{item.title}</div>
+              <div className="menu-sub">{item.sub}</div>
+            </div>
+            <div className="menu-arrow">›</div>
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function SettingsScreen({ onNavigate, onLogout }) {
+  const [notifEnabled, setNotifEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [vibration, setVibration] = useState(true);
+  const [darkMode, setDarkMode] = useState(true);
+  const [lang, setLang] = useState("Français");
+
+  return (
+    <div className="screen fade-in">
+      <div className="settings-group">
+        <div className="settings-group-title">Compte</div>
+        {[
+          { icon: "👤", title: "Informations personnelles", sub: "Pseudo, email, téléphone", nav: "account" },
+          { icon: "🔐", title: "Mot de passe", sub: "Modifier votre mot de passe", nav: "password" },
+          { icon: "🛡️", title: "Sécurité", sub: "Authentification 2FA", nav: "security" },
+        ].map(item => (
+          <div className="settings-item" key={item.nav} onClick={() => onNavigate(item.nav)}>
+            <div className="settings-icon">{item.icon}</div>
+            <div className="settings-text">
+              <div className="settings-title">{item.title}</div>
+              <div className="settings-sub">{item.sub}</div>
+            </div>
+            <span className="menu-arrow">›</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="settings-group">
+        <div className="settings-group-title">Notifications</div>
+        <div className="settings-item">
+          <div className="settings-icon">🔔</div>
+          <div className="settings-text"><div className="settings-title">Notifications push</div><div className="settings-sub">Messages, invitations, alertes</div></div>
+          <Toggle checked={notifEnabled} onChange={setNotifEnabled} />
+        </div>
+        <div className="settings-item">
+          <div className="settings-icon">🔊</div>
+          <div className="settings-text"><div className="settings-title">Sons</div><div className="settings-sub">Sons de notification</div></div>
+          <Toggle checked={soundEnabled} onChange={setSoundEnabled} />
+        </div>
+        <div className="settings-item">
+          <div className="settings-icon">📳</div>
+          <div className="settings-text"><div className="settings-title">Vibration</div><div className="settings-sub">Retour haptique</div></div>
+          <Toggle checked={vibration} onChange={setVibration} />
+        </div>
+      </div>
+
+      <div className="settings-group">
+        <div className="settings-group-title">Apparence</div>
+        <div className="settings-item">
+          <div className="settings-icon">🌙</div>
+          <div className="settings-text"><div className="settings-title">Mode sombre</div><div className="settings-sub">Thème noir + rouge</div></div>
+          <Toggle checked={darkMode} onChange={setDarkMode} />
+        </div>
+        <div className="settings-item" onClick={() => onNavigate("language")}>
+          <div className="settings-icon">🌍</div>
+          <div className="settings-text"><div className="settings-title">Langue</div><div className="settings-sub">Interface et contenu</div></div>
+          <span className="settings-value">{lang} ›</span>
+        </div>
+      </div>
+
+      <div className="settings-group">
+        <div className="settings-group-title">Danger</div>
+        <button className="danger-btn" onClick={onLogout}>🚪 SE DÉCONNECTER</button>
+        <button className="danger-btn" style={{ marginTop: 8, borderColor: "var(--text2)", color: "var(--text2)" }} onClick={() => alert("Demande de suppression envoyée.")}>🗑️ SUPPRIMER MON COMPTE</button>
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function AccountScreen({ onBack }) {
+  const [email, setEmail] = useState("joueur@fasosquad.bf");
+  const [phone, setPhone] = useState("+226 70 00 00 00");
+  const [toast, setToast] = useState({ msg: "", visible: false });
+  return (
+    <div className="screen fade-in account-screen">
+      <div className="form-group"><label className="form-label">Email</label><input className="form-input" value={email} onChange={e => setEmail(e.target.value)} /></div>
+      <div className="form-group"><label className="form-label">Téléphone</label><input className="form-input" value={phone} onChange={e => setPhone(e.target.value)} /></div>
+      <div className="form-group"><label className="form-label">Région</label><input className="form-input" defaultValue="Burkina Faso" /></div>
+      <div className="form-group"><label className="form-label">Serveur de jeu</label><input className="form-input" defaultValue="Afrique — MEA" /></div>
+      <button className="btn-primary" style={{ marginTop: 8 }} onClick={() => setToast({ msg: "Compte mis à jour !", visible: true })}>ENREGISTRER</button>
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+function EditProfileScreen({ user, onSave }) {
+  const avatars = ["🔥", "🐍", "⚔️", "👑", "🦅", "⚡", "🐺", "👻"];
+  const [pseudo, setPseudo] = useState(user.pseudo);
+  const [avatar, setAvatar] = useState(user.avatar);
+  const [bio, setBio] = useState("Free Fire addict 🔥 | Squad Leader | Burkina Faso 🇧🇫");
+  const [toast, setToast] = useState({ msg: "", visible: false });
+  return (
+    <div className="screen fade-in">
+      <div className="edit-form">
+        <div className="edit-avatar-section">
+          <div className="edit-avatar">{avatar}</div>
+          <div className="edit-avatar-label">Changer l'avatar ↓</div>
+        </div>
+        <div className="avatar-row" style={{ flexWrap: "wrap", marginBottom: 24 }}>
+          {avatars.map(a => (
+            <div key={a} className={`avatar-opt${avatar === a ? " selected" : ""}`} onClick={() => setAvatar(a)}>{a}</div>
+          ))}
+        </div>
+        <div className="form-group"><label className="form-label">Pseudo</label><input className="form-input" value={pseudo} onChange={e => setPseudo(e.target.value)} /></div>
+        <div className="form-group"><label className="form-label">Bio</label><input className="form-input" value={bio} onChange={e => setBio(e.target.value)} /></div>
+        <div className="form-group"><label className="form-label">Personnage principal</label>
+          <select className="form-input"><option>Hayato</option><option>Chrono</option><option>Alok</option><option>Jai</option><option>Wukong</option></select>
+        </div>
+        <button className="btn-primary" onClick={() => { onSave({ pseudo, avatar }); setToast({ msg: "Profil mis à jour !", visible: true }); }}>SAUVEGARDER</button>
+      </div>
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+function HistoryScreen() {
+  const history = [
+    { mode: "Squad Classée", map: "Bermuda", result: "win", kills: 8, position: "#1", time: "Il y a 2h" },
+    { mode: "Duo Classée", map: "Purgatory", result: "loss", kills: 3, position: "#7", time: "Il y a 4h" },
+    { mode: "Solo Classée", map: "Kalahari", result: "win", kills: 12, position: "#1", time: "Il y a 6h" },
+    { mode: "Squad Classée", map: "Bermuda", result: "win", kills: 6, position: "#2", time: "Hier" },
+    { mode: "Duo Classée", map: "Alpine", result: "win", kills: 9, position: "#1", time: "Hier" },
+    { mode: "Solo Classée", map: "Purgatory", result: "loss", kills: 4, position: "#12", time: "2 jours" },
+  ];
+  return (
+    <div className="screen fade-in">
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, padding: "16px" }}>
+        {[["68%","WIN RATE"],["4.2","K/D MOY."],["1,240","PARTIES"]].map(([v, k]) => (
+          <div key={k} className="stat-box"><div className="stat-value" style={{ fontSize: 20 }}>{v}</div><div className="stat-label">{k}</div></div>
+        ))}
+      </div>
+      <div className="history-list">
+        {history.map((h, i) => (
+          <div className="history-item" key={i}>
+            <div className={`history-result history-${h.result}`}>{h.result === "win" ? "WIN" : "TOP"}</div>
+            <div className="history-info">
+              <div className="history-mode">{h.mode}</div>
+              <div className="history-details">{h.map} • {h.position} • {h.time}</div>
+            </div>
+            <div className="history-kills">{h.kills}K</div>
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function AchievementsScreen() {
+  const ach = [
+    { icon: "🏆", title: "Premier Top 1", desc: "Remporter votre première partie", done: true },
+    { icon: "🔥", title: "Machine à tuer", desc: "20 éliminations en une partie", done: true },
+    { icon: "👑", title: "Chef de guilde", desc: "Créer une guilde", done: false },
+    { icon: "⚔️", title: "Guerrier Élite", desc: "Atteindre le rang Diamant", done: true },
+    { icon: "🤝", title: "Recruteur", desc: "Recruter 10 membres", done: false },
+    { icon: "💬", title: "Communicant", desc: "Envoyer 100 messages", done: true },
+  ];
+  return (
+    <div className="screen fade-in">
+      <div style={{ padding: "12px 16px 0", color: "var(--text2)", fontSize: 12 }}>23 / 50 succès débloqués</div>
+      <div style={{ padding: "8px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {ach.map((a, i) => (
+          <div key={i} style={{ background: "var(--card)", border: `1px solid ${a.done ? "var(--border)" : "var(--border2)"}`, borderRadius: 12, padding: "14px 16px", display: "flex", gap: 12, alignItems: "center", opacity: a.done ? 1 : 0.5 }}>
+            <div style={{ fontSize: 28, width: 44, height: 44, background: a.done ? "var(--red-dim)" : "var(--bg2)", border: `1px solid ${a.done ? "var(--border)" : "var(--border2)"}`, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>{a.icon}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{a.title}</div>
+              <div style={{ fontSize: 11, color: "var(--text2)", marginTop: 2 }}>{a.desc}</div>
+            </div>
+            <div style={{ fontSize: 18 }}>{a.done ? "✅" : "🔒"}</div>
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function GuildScreen() {
+  return (
+    <div className="screen fade-in">
+      <div className="home-hero" style={{ padding: "20px 20px 0" }}>
+        <div className="guild-banner">
+          <div className="guild-top">
+            <div className="guild-emblem">🛡️</div>
+            <div>
+              <div className="guild-name">FASO SQUAD</div>
+              <div className="guild-tag">⚡ ÉLITE GAMING GUILD</div>
+            </div>
+          </div>
+          <div className="guild-stats">
+            <div className="stat-box"><div className="stat-value">48</div><div className="stat-label">MEMBRES</div></div>
+            <div className="stat-box"><div className="stat-value">74%</div><div className="stat-label">WIN RATE</div></div>
+            <div className="stat-box"><div className="stat-value">TOP 45</div><div className="stat-label">RANG</div></div>
+          </div>
+        </div>
+      </div>
+      <div className="section-header" style={{ paddingTop: 20 }}><div className="section-title">MEMBRES ACTIFS</div></div>
+      <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+        {[["Chef_Faso","🛡️","Chef","Grand Maître"],["ViperX","🐍","Co-Chef","Diamant"],["StormRider","⚡","Officier","Platine"],["PhoenixFire","🦅","Membre","Héroïque"],["Vous","🔥","Membre","Diamant"]].map(([n,a,r,rank]) => (
+          <div key={n} style={{ background: "var(--card)", border: "1px solid var(--border2)", borderRadius: 12, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ width: 42, height: 42, background: "var(--red-dim)", border: "1px solid var(--border)", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{a}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{n}</div>
+              <div style={{ fontSize: 11, color: "var(--red2)", marginTop: 2 }}>{r} • {rank}</div>
+            </div>
+            <div style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--success)", boxShadow: "0 0 6px var(--success)" }} />
+          </div>
+        ))}
+      </div>
+      <div className="pb-safe" />
+    </div>
+  );
+}
+
+function LanguageScreen({ onBack }) {
+  const [selected, setSelected] = useState("fr");
+  const langs = [["fr","🇫🇷","Français"],["en","🇬🇧","English"],["ar","🇸🇦","العربية"],["wo","🇸🇳","Wolof"],["bm","🇲🇱","Bambara"]];
+  return (
+    <div className="screen fade-in">
+      <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+        {langs.map(([k, flag, name]) => (
+          <div key={k} style={{ background: "var(--card)", border: `1px solid ${selected === k ? "var(--red)" : "var(--border2)"}`, borderRadius: 12, padding: "16px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }} onClick={() => setSelected(k)}>
+            <span style={{ fontSize: 24 }}>{flag}</span>
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{name}</span>
+            {selected === k && <span style={{ color: "var(--red)" }}>✓</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function JoinSquadScreen({ onBack }) {
+  const [toast, setToast] = useState({ msg: "", visible: false });
+  const [code, setCode] = useState("");
+  return (
+    <div className="screen fade-in">
+      <div className="join-form">
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <div style={{ fontSize: 56, marginBottom: 12 }}>⚡</div>
+          <div style={{ fontFamily: "Rajdhani,sans-serif", fontSize: 22, fontWeight: 700, letterSpacing: 3 }}>REJOINDRE UN SQUAD</div>
+          <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 8 }}>Entrez un code d'invitation ou rejoignez via liste</div>
+        </div>
+        <div className="join-field">
+          <label>Code d'invitation</label>
+          <input placeholder="Ex: FASO-2024-XK9" value={code} onChange={e => setCode(e.target.value)} />
+        </div>
+        <button className="btn-primary" onClick={() => { if (code) setToast({ msg: "Demande envoyée !", visible: true }); }}>REJOINDRE</button>
+        <div className="divider"><div className="divider-line" /><div className="divider-text">OU</div><div className="divider-line" /></div>
+        <div className="join-field">
+          <label>Région</label>
+          <select><option>Afrique de l'Ouest</option><option>Afrique Centrale</option><option>Afrique du Nord</option><option>Global</option></select>
+        </div>
+        <div className="join-field">
+          <label>Mode de jeu</label>
+          <select><option>Classée</option><option>Casual</option><option>Tournoi</option></select>
+        </div>
+        <button className="btn-primary" style={{ background: "var(--card2)", border: "1px solid var(--border)", color: "var(--text)" }} onClick={() => setToast({ msg: "Squads disponibles chargées !", visible: true })}>
+          🔍 CHERCHER UN SQUAD
+        </button>
+      </div>
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+function PasswordScreen() {
+  const [toast, setToast] = useState({ msg: "", visible: false });
+  return (
+    <div className="screen fade-in account-screen">
+      <div className="form-group"><label className="form-label">Mot de passe actuel</label><input className="form-input" type="password" placeholder="••••••••" /></div>
+      <div className="form-group"><label className="form-label">Nouveau mot de passe</label><input className="form-input" type="password" placeholder="••••••••" /></div>
+      <div className="form-group"><label className="form-label">Confirmer le mot de passe</label><input className="form-input" type="password" placeholder="••••••••" /></div>
+      <button className="btn-primary" onClick={() => setToast({ msg: "Mot de passe modifié !", visible: true })}>CHANGER</button>
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+function SecurityScreen() {
+  const [twofa, setTwofa] = useState(false);
+  const [toast, setToast] = useState({ msg: "", visible: false });
+  return (
+    <div className="screen fade-in">
+      <div className="settings-group">
+        <div className="settings-item">
+          <div className="settings-icon">🔐</div>
+          <div className="settings-text"><div className="settings-title">Authentification 2FA</div><div className="settings-sub">Sécurité renforcée par SMS</div></div>
+          <Toggle checked={twofa} onChange={v => { setTwofa(v); setToast({ msg: v ? "2FA activé !" : "2FA désactivé", visible: true }); }} />
+        </div>
+        <div className="settings-item" onClick={() => setToast({ msg: "Sessions effacées !", visible: true })}>
+          <div className="settings-icon">📱</div>
+          <div className="settings-text"><div className="settings-title">Sessions actives</div><div className="settings-sub">2 appareils connectés</div></div>
+          <span className="menu-arrow">›</span>
+        </div>
+        <div className="settings-item" onClick={() => setToast({ msg: "Journal téléchargé !", visible: true })}>
+          <div className="settings-icon">📋</div>
+          <div className="settings-text"><div className="settings-title">Journal de connexion</div><div className="settings-sub">Historique des connexions</div></div>
+          <span className="menu-arrow">›</span>
+        </div>
+      </div>
+      <Toast msg={toast.msg} visible={toast.visible} onDone={() => setToast({ msg: "", visible: false })} />
+    </div>
+  );
+}
+
+// ============================================================
+// AUTH SCREEN
+// ============================================================
+function AuthScreen({ onAuth }) {
+  const [tab, setTab] = useState("login");
+  const [pseudo, setPseudo] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [avatar, setAvatar] = useState("🔥");
+  const avatars = ["🔥", "🐍", "⚔️", "👑", "🦅", "⚡", "🐺", "👻"];
+
+  const doAuth = (method) => {
+    const p = pseudo || "Guerrier";
+    onAuth({ pseudo: p || "Joueur", avatar, level: 42, method });
+  };
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-header">
+        <div className="auth-logo">🛡️</div>
+        <div className="auth-title">FASO SQUAD</div>
+        <div className="auth-sub">⚡ ELITE FREE FIRE GUILD</div>
+      </div>
+      <div className="auth-body">
+        <div className="auth-tabs">
+          <div className={`auth-tab${tab === "login" ? " active" : ""}`} onClick={() => setTab("login")}>CONNEXION</div>
+          <div className={`auth-tab${tab === "register" ? " active" : ""}`} onClick={() => setTab("register")}>INSCRIPTION</div>
+        </div>
+        {tab === "login" ? (
+          <>
+            <div className="form-group"><label className="form-label">Email ou téléphone</label><input className="form-input" placeholder="votre@email.com" value={email} onChange={e => setEmail(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label">Mot de passe</label><input className="form-input" type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} /></div>
+            <div style={{ textAlign: "right", marginBottom: 20 }}><span style={{ fontSize: 12, color: "var(--red2)", cursor: "pointer" }}>Mot de passe oublié ?</span></div>
+            <button className="btn-primary" onClick={() => doAuth("email")}>SE CONNECTER</button>
+          </>
+        ) : (
+          <>
+            <div className="form-group"><label className="form-label">Pseudo</label><input className="form-input" placeholder="Votre pseudo de jeu" value={pseudo} onChange={e => setPseudo(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label">Email / Téléphone</label><input className="form-input" placeholder="Email ou +226 ..." value={email} onChange={e => setEmail(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label">Mot de passe</label><input className="form-input" type="password" placeholder="Min. 8 caractères" value={password} onChange={e => setPassword(e.target.value)} /></div>
+            <div className="form-group"><label className="form-label">Choisir un avatar</label></div>
+            <div className="avatar-row" style={{ flexWrap: "wrap", marginBottom: 20 }}>
+              {avatars.map(a => <div key={a} className={`avatar-opt${avatar === a ? " selected" : ""}`} onClick={() => setAvatar(a)}>{a}</div>)}
+            </div>
+            <button className="btn-primary" onClick={() => doAuth("register")}>CRÉER MON COMPTE</button>
+          </>
+        )}
+        <div className="divider"><div className="divider-line" /><div className="divider-text">CONTINUER AVEC</div><div className="divider-line" /></div>
+        <div className="social-btns">
+          <button className="social-btn" onClick={() => doAuth("google")}><span>🔵</span>Google</button>
+          <button className="social-btn" onClick={() => doAuth("phone")}><span>📱</span>Téléphone</button>
+          <button className="social-btn" onClick={() => doAuth("facebook")}><span>🔷</span>Facebook</button>
+          <button className="social-btn" onClick={() => doAuth("twitter")}><span>🐦</span>Twitter (X)</button>
+        </div>
+        <div style={{ height: 32 }} />
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN APP
+// ============================================================
+export default function FasoSquad() {
+  const [phase, setPhase] = useState("splash"); // splash | auth | app
+  const [activeTab, setActiveTab] = useState("home");
+  const [navStack, setNavStack] = useState([]);
+  const [user, setUser] = useState({ pseudo: "Joueur", avatar: "🔥", level: 42 });
+  const [unreadNotifs] = useState(3);
+  const [unreadMessages] = useState(3);
+
+  useEffect(() => {
+    const t = setTimeout(() => setPhase("auth"), 3400);
+    return () => clearTimeout(t);
+  }, []);
+
+  const navigate = useCallback((screen) => setNavStack(prev => [...prev, screen]), []);
+  const goBack = useCallback(() => setNavStack(prev => prev.slice(0, -1)), []);
+
+  const currentScreen = navStack[navStack.length - 1] || null;
+
+  const topbarTitles = {
+    home: "FASO SQUAD", chat: "CHAT", recruit: "RECRUTEMENT",
+    notifications: "NOTIFICATIONS", profile: "MON PROFIL",
+    settings: "PARAMÈTRES", editProfile: "MODIFIER PROFIL", history: "HISTORIQUE",
+    achievements: "SUCCÈS", guild: "MA GUILDE", join: "REJOINDRE",
+    account: "MON COMPTE", password: "MOT DE PASSE", security: "SÉCURITÉ", language: "LANGUE"
+  };
+
+  const renderContent = () => {
+    const screen = currentScreen || activeTab;
+    switch (screen) {
+      case "home": return <HomeScreen onNavigate={navigate} onTab={setActiveTab} />;
+      case "chat": return <ChatScreen onNavigate={navigate} />;
+      case "recruit": return <RecruitScreen onNavigate={navigate} />;
+      case "notifications": return <NotificationsScreen />;
+      case "profile": return <ProfileScreen onNavigate={navigate} user={user} />;
+      case "settings": return <SettingsScreen onNavigate={navigate} onLogout={() => { setPhase("auth"); setNavStack([]); }} />;
+      case "editProfile": return <EditProfileScreen user={user} onSave={u => setUser(prev => ({ ...prev, ...u }))} />;
+      case "history": return <HistoryScreen />;
+      case "achievements": return <AchievementsScreen />;
+      case "guild": return <GuildScreen />;
+      case "join": return <JoinSquadScreen onBack={goBack} />;
+      case "account": return <AccountScreen onBack={goBack} />;
+      case "password": return <PasswordScreen />;
+      case "security": return <SecurityScreen />;
+      case "language": return <LanguageScreen onBack={goBack} />;
+      default: return <HomeScreen onNavigate={navigate} onTab={setActiveTab} />;
+    }
+  };
+
+  const screenKey = currentScreen || activeTab;
+
+  return (
+    <>
+      <style>{styles}</style>
+      <div className="app-shell">
+        {/* SPLASH */}
+        {phase === "splash" && (
+          <div className="splash">
+            <div className="splash-bg" />
+            <div className="splash-rings" />
+            <div className="splash-logo">
+              <span className="splash-icon">🛡️</span>
+              <div className="splash-title">FASO SQUAD</div>
+              <div className="splash-sub">FREE FIRE ELITE GUILD</div>
+            </div>
+            <div className="splash-bar"><div className="splash-bar-fill" /></div>
+          </div>
+        )}
+
+        {/* AUTH */}
+        {phase === "auth" && (
+          <AuthScreen onAuth={(u) => { setUser({ pseudo: u.pseudo || "Guerrier", avatar: u.avatar, level: 42 }); setPhase("app"); }} />
+        )}
+
+        {/* MAIN APP */}
+        {phase === "app" && (
+          <div className="main-app">
+            {/* TOPBAR */}
+            <div className="topbar">
+              {navStack.length > 0 ? (
+                <div style={{ fontSize: 22, cursor: "pointer", padding: "4px 8px 4px 0" }} onClick={goBack}>←</div>
+              ) : (
+                <div className="topbar-logo">🛡️</div>
+              )}
+              <div className="topbar-title">{topbarTitles[screenKey] || "FASO SQUAD"}</div>
+              <div className="topbar-right">
+                <div className="topbar-icon" onClick={() => { setNavStack([]); setActiveTab("notifications"); }}>
+                  🔔
+                  {unreadNotifs > 0 && <div className="notif-badge">{unreadNotifs}</div>}
+                </div>
+                <div className="topbar-icon" onClick={() => { setNavStack([]); setActiveTab("profile"); }}>
+                  {user.avatar}
+                </div>
+              </div>
+            </div>
+
+            {/* SCREEN */}
+            <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }} key={screenKey}>
+              {renderContent()}
+            </div>
+
+            {/* BOTTOM NAV */}
+            {navStack.length === 0 && (
+              <div className="bottom-nav">
+                {[
+                  { key: "home", icon: "🏠", label: "ACCUEIL" },
+                  { key: "chat", icon: "💬", label: "CHAT", badge: unreadMessages },
+                  { key: "recruit", icon: "⚔️", label: "RECRUT." },
+                  { key: "notifications", icon: "🔔", label: "ALERTES", badge: unreadNotifs },
+                  { key: "profile", icon: "👤", label: "PROFIL" },
+                ].map(tab => (
+                  <div key={tab.key} className={`nav-item${activeTab === tab.key ? " active" : ""}`} onClick={() => setActiveTab(tab.key)}>
+                    <div className="nav-icon">{tab.icon}</div>
+                    <div className="nav-label">{tab.label}</div>
+                    {tab.badge > 0 && <div className="nav-badge">{tab.badge}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
